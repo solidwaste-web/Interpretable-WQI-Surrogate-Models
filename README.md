@@ -1,153 +1,61 @@
-[Readme.md](https://github.com/user-attachments/files/29955114/Readme.md)
+# Surface-water and groundwater WQI monitoring architecture
 
-# Interpretable Machine-Learning Surrogates for Simplified WQI Assessment
+This release contains the analysis workflow and frozen outputs supporting the manuscript submitted to *Environmental Modelling & Software* in November 2026. The workflow reconstructs source-specific reference WQIs, selects minimum monitoring panels, identifies a minimax Shared Core, adds source-specific indicators, quantifies selection stability, and evaluates the frozen architecture on held-out 2025 observations.
 
-This repository provides the trained machine-learning surrogate models and de-identified independent test datasets associated with the manuscript:
+## Data partition and leakage control
 
-**Interpretable Machine-Learning Surrogates for Simplified WQI Assessment of Surface-Water and Groundwater Sources**
+- Development period: 2021?2024.
+- Independent temporal test: 2025.
+- Surface water and groundwater are processed independently until Shared Core optimization.
+- Eligibility, preprocessing medians, model tuning, SHAP/PFI ranking, panel selection, augmentation, and bootstrap stability use development data only.
+- The 2025 records are used only by Stage 18 for final same-engine evaluation.
+- The raw workbooks in `data/raw/` are included for reproducibility. They are renamed to ASCII filenames for portability.
 
-The models were developed to approximate validated water quality indices (WQIs) for surface-water and groundwater drinking-water sources and to support monitoring simplification under different levels of data availability.
+## Run order
 
-## Repository scope
+Run from this directory. Each script resolves paths relative to its own location.
 
-This repository contains:
-
-- trained surrogate model files for surface-water and groundwater WQI assessment;
-- de-identified independent test datasets used for temporal validation;
-- model metadata and feature-order files, where applicable.
-
-The repository does **not** contain the original monitoring records, model-development datasets, or raw site-level identifiers.
-
-## Models
-
-The study developed three model tiers for each water type:
-
-| Water type | Model | Description |
+| Stage | Script | Purpose |
 |---|---|---|
-| Surface water | `SW-FULL` | Full-indicator surrogate model |
-| Surface water | `SW-16` | Water-type-specific reduced model using 16 indicators |
-| Surface water | `F4-SW` | Four-indicator common model for simplified assessment |
-| Groundwater | `GW-FULL` | Full-indicator surrogate model |
-| Groundwater | `GW-14` | Water-type-specific reduced model using 14 indicators |
-| Groundwater | `F4-GW` | Four-indicator common model for simplified assessment |
+| 1 | `01_SW_screening.py`, `01_GW_screening.py` | Indicator eligibility and parsing/QC |
+| 2 | `02_reference_WQI_primary.py`, `02_GW_reference_WQI_primary.py` | Regulatory-anchored reference WQIs |
+| 3 | `03_SW_WQI_diagnostics.py`, `03_GW_WQI_diagnostics.py` | WQI diagnostics |
+| 4 | `04_SW_ML_surrogate.py`, `04_GW_ML_surrogate.py` | Temporally constrained surrogate models |
+| 5?6 | `05_*_SHAP.py`, `06_*_PFI.py` | OOF SHAP, PFI and consensus ranking |
+| 7 | `07_*_minimum_panel.py` | Independent minimum panels |
+| 8 | `08_*_selection_stability_bootstrap.py` | Source-level bootstrap stability |
+| 9 | `09_SharedCore_candidate_pool.py` | Harmonized candidate universe |
+| 10?12 | `10_12_SharedCore_minimax_forward_Stage7_temporal.py` | Minimax forward Shared Core |
+| 13 | `13_SharedCore_information_coverage.py` | Core coverage diagnostics |
+| 14?15 | `14_SW_specific_augmentation.py`, `15_GW_specific_augmentation.py` | Source-specific augmentation |
+| 16 | `16_monitoring_integration_cost.py` | Harmonization cost |
+| 17 | `17_integrated_selection_stability_bootstrap.py` | Integrated architecture stability |
+| 18 | `18_SharedCore_2025_independent_validation.py` | Frozen 2025 independent validation |
 
-The four indicators shared by the compact surface-water and groundwater models are:
+The included output folders contain the frozen results used in the manuscript. Re-running bootstrap stages can take substantial time and requires the scientific Python dependencies listed below.
 
-- sulfate (`SO4²⁻`);
-- chloride (`Cl⁻`);
-- fluoride (`F⁻`);
-- nitrate nitrogen (`NO3⁻-N`).
+## Directory map
 
-The released model files are intended for WQI reconstruction, model verification, and methodological reference. They should not be used as independent replacements for regulatory water-quality assessment.
+- `data/raw/` raw surface-water and groundwater workbooks.
+- `SW_WQI_outputs/` surface-water stages 1?8, including figures and retained models.
+- `GW_WQI_outputs/` groundwater stages 1?8, including retained models.
+- `Shared_core/` stages 9?18 and frozen Stage 18 models.
+- `docs/` reserved for supplementary documentation.
 
+## Environment
 
-## Independent test datasets
+Python 3.10 or 3.11 is recommended. Core packages are `numpy`, `pandas`, `openpyxl`, `scikit-learn`, `joblib`, `shap`, `xgboost`, `lightgbm`, and `matplotlib`. Use a clean environment and pin versions before reproducing numerical results. The serialized models were generated with the environment used for the manuscript analysis.
 
-The released test datasets correspond to the independent temporal validation data and were not used for model training, hyperparameter optimization, feature-importance analysis, or indicator selection.
+## Main frozen results
 
-To protect restricted monitoring information:
+- SW reference panel: 24 indicators.
+- GW reference panel: 37 indicators.
+- SW-Min: 13 indicators.
+- GW-Min: 12 indicators.
+- Shared Core: NH4+-N, Cl-, pH, and SO42-.
+- Integrated SW and GW panels: 11 indicators each.
+- Independent validation is reported in `Shared_core/SW_GW_18_2025_independent_validation.xlsx`.
 
-- direct water-source identifiers have been removed;
-- administrative and site-identifying fields have been removed or generalized;
-- sample records have been randomly reordered;
-- only variables required for model evaluation have been retained.
+## Reproducibility note
 
-The released files are therefore intended to support model verification without disclosing restricted source-level monitoring information.
-
-## Data availability and sharing restrictions
-
-The original monitoring records were obtained from the relevant water-resources management authorities and are subject to data-sharing restrictions. Consequently, the raw monitoring data, complete model-development datasets, and identifiable site-level records cannot be made publicly available.
-
-To improve transparency and enable partial verification of the reported results, this repository provides:
-
-1. the trained model artifacts; and  
-2. de-identified independent test datasets with direct identifiers removed and record order randomized.
-
-Access to the original data may only be considered subject to authorization from the data-owning management authority. Reasonable requests may be directed to the corresponding author, but access cannot be guaranteed.
-
-## Model loading
-
-The CatBoost model files can be loaded using Python:
-
-```python
-from catboost import CatBoostRegressor
-import pandas as pd
-
-model = CatBoostRegressor()
-model.load_model("models/surface_water/SW-FULL.cbm")
-
-test_data = pd.read_csv(
-    "data/surface_water_independent_test_deidentified.csv"
-)
-
-# Use the exact feature names and order documented in the metadata file.
-feature_names = model.feature_names_
-X_test = test_data[feature_names]
-
-predicted_wqi = model.predict(X_test)
-```
-
-Where an observed WQI column is included in the released test dataset, model performance can be evaluated using standard regression metrics:
-
-```python
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-
-y_test = test_data["WQI"]
-r2 = r2_score(y_test, predicted_wqi)
-rmse = mean_squared_error(y_test, predicted_wqi) ** 0.5
-mae = mean_absolute_error(y_test, predicted_wqi)
-
-print({"R2": r2, "RMSE": rmse, "MAE": mae})
-```
-
-Before prediction, confirm that:
-
-- the correct model is matched to the correct water type;
-- all required variables are present;
-- feature names and feature order match the model metadata;
-- no additional preprocessing is applied unless explicitly documented.
-
-## Software requirements
-
-The model files were generated in Python using CatBoost and related scientific-computing libraries. A minimal environment is:
-
-```text
-python
-catboost
-pandas
-numpy
-scikit-learn
-```
-
-For best compatibility, the software versions reported in the model metadata should be used.
-
-## Limitations
-
-This repository is designed to support verification of trained models rather than complete end-to-end reproduction of model development. Full retraining cannot be reproduced from this repository because the original model-development data are not publicly shareable.
-
-The models were developed for the water-quality conditions and monitoring framework represented in the study. Application to other regions, monitoring programs, or regulatory systems should be preceded by independent validation and, where necessary, recalibration.
-
-## Citation
-
-Please cite the associated article when using the models or test data:
-
-> Yan, H., Zhou, C., Sun, J., Mao, Y., Jiang, S., and Cheng, X. Interpretable Machine-Learning Surrogates for Simplified WQI Assessment of Surface-Water and Groundwater Sources. *Water Research*. [Manuscript details to be updated after publication.]
-
-A DOI and complete citation will be added after publication.
-
-## Contact
-
-**Prof. Xiuwen Cheng**  
-College of Earth and Environmental Sciences  
-Lanzhou University  
-Lanzhou 730000, P. R. China  
-Email: chengxw@lzu.edu.cn
-
-## License
-
-The recommended license for the repository should be selected according to the data-sharing agreement and institutional requirements. The license should distinguish between:
-
-- permitted use of the trained model files; and
-- permitted use of the de-identified test datasets.
-
-Do not apply an unrestricted data license unless it is consistent with the requirements of the data-owning management authority.
+The release is a cleaned copy of the working analysis directory. Absolute project-root paths were replaced with paths relative to the release directory, and temporary web-capture files, Python bytecode, duplicate FAST scripts, and bootstrap checkpoints were omitted. The original working directory was not modified.
