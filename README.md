@@ -4,7 +4,7 @@ This release contains the analysis workflow and frozen outputs supporting the ma
 
 ## Data partition and leakage control
 
-- Development period: 2021?2024.
+- Development period: 2021-2024.
 - Independent temporal test: 2025.
 - Surface water and groundwater are processed independently until Shared Core optimization.
 - Eligibility, preprocessing medians, model tuning, SHAP/PFI ranking, panel selection, augmentation, and bootstrap stability use development data only.
@@ -37,9 +37,9 @@ The included output folders contain the frozen results used in the manuscript. R
 ## Directory map
 
 - `data/raw/` raw surface-water and groundwater workbooks.
-- `SW_WQI_outputs/` surface-water stages 1?8, including figures and retained models.
-- `GW_WQI_outputs/` groundwater stages 1?8, including retained models.
-- `Shared_core/` stages 9?18 and frozen Stage 18 models.
+- `SW_WQI_outputs/` surface-water stages 1-8, including figures and retained models.
+- `GW_WQI_outputs/` groundwater stages 1-8, including retained models.
+- `Shared_core/` stages 9-18 and frozen Stage 18 models.
 - `docs/` reserved for supplementary documentation.
 
 ## Environment
